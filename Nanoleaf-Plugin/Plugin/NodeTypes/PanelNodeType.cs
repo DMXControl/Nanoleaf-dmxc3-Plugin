@@ -36,7 +36,7 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
         {
             var controllerName = GetControllerName(controller);
             return controller.Panels.OrderBy(panel => panel.ID)
-                .Select(panel => new PluginNodeElement(CreateElementID(controller, panel.ID), $"{controllerName} Panel {panel.ID}"));
+                .Select(panel => new PluginNodeElement(CreateElementID(controller, panel.ID), $"Panel {panel.ID} - {controllerName}"));
         }
 
         protected override void SetCurrentValues(Controller controller)
