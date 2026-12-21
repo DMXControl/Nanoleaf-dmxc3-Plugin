@@ -129,11 +129,18 @@ namespace Nanoleaf_Plugin
         {
             try
             {
-                if (clients.Any(c => c.IP.Equals(controller.IP)))
+                var connectedController = clients.FirstOrDefault(c => c.IP.Equals(controller.IP));
+                if (connectedController is not null)
                 {
-                    Log.Info(string.Format("Controller already Connected! IP: {0}", controller.IP));
-                    controller.Dispose();
-                    return;
+                    if (Tools.IsTokenValid(connectedController.Auth_token) || !Tools.IsTokenValid(controller.Auth_token))
+                    {
+                        Log.Info(string.Format("Controller already Connected! IP: {0}", controller.IP));
+                        controller.Dispose();
+                        return;
+                    }
+
+                    Log.Info(string.Format("Replace the Controller without Token by the one with Token. IP: {0}", controller.IP));
+                    DetachController(connectedController);
                 }
                 if (!(controller.IsInitializing || controller.IsInitialized))
                     await controller.Initialize();
@@ -174,15 +181,9 @@ namespace Nanoleaf_Plugin
 
                 var controllerVita = controller.ToString();
 
-                controller.AuthTokenReceived -= Controller_AuthTokenReceived;
-                controller.UpdatedInfos -= Controller_UpdatedInfos;
-                controller.PanelLayoutChanged -= Controller_PanelLayoutChanged;
-                controller.ReachableChanged -= Controller_ReachableChanged;
-
                 await Communication.DeleteUser(controller.IP, controller.Port, controller.Auth_token);
 
-                controller.Dispose();
-                clients.Remove(controller);
+                DetachController(controller);
                 UpdateElements();
 
                 saveClients();
@@ -197,6 +198,19 @@ namespace Nanoleaf_Plugin
             }
         }
 
+
+        /// <summary>
+        /// Removes the controller from the connected ones and stops it
+        /// </summary>
+        private void DetachController(Controller controller)
+        {
+            controller.AuthTokenReceived -= Controller_AuthTokenReceived;
+            controller.UpdatedInfos -= Controller_UpdatedInfos;
+            controller.PanelLayoutChanged -= Controller_PanelLayoutChanged;
+            controller.ReachableChanged -= Controller_ReachableChanged;
+            controller.Dispose();
+            clients.Remove(controller);
+        }
 
         private static void saveClients()
         {
@@ -220,6 +234,20 @@ namespace Nanoleaf_Plugin
         {
             saveClients();
             UpdateElements();
+        }
+
+        /// <summary>
+        /// Connects the saved controllers, which are not connected yet
+        /// </summary>
+        private void ConnectSavedControllers()
+        {
+            string jsonControllers = sm.GetKernelSetting<string>(ESettingsType.APPLICATION, NANOLEAF_CONTROLLERS);
+            if (string.IsNullOrWhiteSpace(jsonControllers))
+                return;
+
+            var savedControllers = JsonSerializer.Deserialize<IReadOnlyList<Controller>>(jsonControllers);
+            foreach (var controller in savedControllers ?? Array.Empty<Controller>())
+                _ = addControllerAsync(controller, false);
         }
 
         private void Controller_ReachableChanged(object sender, EventArgs e)
@@ -321,16 +349,7 @@ namespace Nanoleaf_Plugin
                 RefreshRate = sm.GetKernelSetting<int>(ESettingsType.APPLICATION, NANOLEAF_REFRESH_RATE);
 
                 if (AutoConnect)
-                {
-                    string jsonControllers = sm.GetKernelSetting<string>(ESettingsType.APPLICATION, NANOLEAF_CONTROLLERS);
-                    if (!string.IsNullOrWhiteSpace(jsonControllers))
-                    {
-                        var objControllers = JsonSerializer.Deserialize<IReadOnlyList<Controller>>(jsonControllers);
-                        if (objControllers != null)
-                            foreach (Controller controller in objControllers)
-                                _ = addControllerAsync(controller, false);
-                    }
-                }
+                    ConnectSavedControllers();
 
 
                 Communication.RegisterIPAddress(IPAddress.Any);// KernelNetManager.getInstance().IPAddresses.Select(s=> IPAddress.Parse(s)).ToArray();
@@ -388,6 +407,8 @@ namespace Nanoleaf_Plugin
                     break;
                 case NANOLEAF_AUTOCONNECT:
                     AutoConnect = (bool)args.NewValue;
+                    if (AutoConnect)
+                        ConnectSavedControllers();
                     break;
 
                 case NANOLEAF_REFRESH_RATE:
