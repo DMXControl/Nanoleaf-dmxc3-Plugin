@@ -25,7 +25,6 @@ namespace NanoleafGUI_Plugin
                 this.tabControl1.TabPages.Clear();
                 sm = SettingsManager.getInstance();
 
-                this.cbShowInInputAssignment.Checked = sm.GetKernelSetting<bool>(ESettingsType.APPLICATION, NanoleafGUI_Plugin.NANOLEAF_SHOW_IN_INPUTASSIGNMENT);
                 this.cbDiscover.Checked = sm.GetKernelSetting<bool>(ESettingsType.APPLICATION, NanoleafGUI_Plugin.NANOLEAF_DISCOVER);
                 this.cbAutoRequestToken.Checked = sm.GetKernelSetting<bool>(ESettingsType.APPLICATION, NanoleafGUI_Plugin.NANOLEAF_AUTOREQUEST_TOKEN);
                 this.cbAutoConnect.Checked = sm.GetKernelSetting<bool>(ESettingsType.APPLICATION, NanoleafGUI_Plugin.NANOLEAF_AUTOCONNECT);
@@ -125,9 +124,6 @@ namespace NanoleafGUI_Plugin
                 {
                     switch (args.SettingsPath)
                     {
-                        case NanoleafGUI_Plugin.NANOLEAF_SHOW_IN_INPUTASSIGNMENT:
-                            this.cbShowInInputAssignment.Checked = (bool)args.NewValue;
-                            break;
                         case NanoleafGUI_Plugin.NANOLEAF_DISCOVER:
                             this.cbDiscover.Checked = (bool)args.NewValue;
                             break;
@@ -161,10 +157,6 @@ namespace NanoleafGUI_Plugin
             }
         }
 
-        private void cbShowInInputAssignment_CheckedChanged(object sender, EventArgs e)
-        {
-            sm.SetKernelSetting(ESettingsType.APPLICATION, NanoleafGUI_Plugin.NANOLEAF_SHOW_IN_INPUTASSIGNMENT, this.cbShowInInputAssignment.Checked);
-        }
         private void cbDiscover_CheckedChanged(object sender, EventArgs e)
         {
             sm.SetKernelSetting(ESettingsType.APPLICATION, NanoleafGUI_Plugin.NANOLEAF_DISCOVER, this.cbDiscover.Checked);

@@ -57,7 +57,6 @@ namespace NanoleafGUI_Plugin
             this.btRequestToken = new LumosControls.Controls.LumosButton();
             this.btRemoveController = new LumosControls.Controls.LumosButton();
             this.flowLayoutPanel1 = new System.Windows.Forms.FlowLayoutPanel();
-            this.cbShowInInputAssignment = new LumosControls.Controls.LumosCheckBox();
             this.cbDiscover = new LumosControls.Controls.LumosCheckBox();
             this.cbAutoRequestToken = new LumosControls.Controls.LumosCheckBox();
             this.cbAutoConnect = new LumosControls.Controls.LumosCheckBox();
@@ -358,7 +357,6 @@ namespace NanoleafGUI_Plugin
             // 
             // flowLayoutPanel1
             // 
-            this.flowLayoutPanel1.Controls.Add(this.cbShowInInputAssignment);
             this.flowLayoutPanel1.Controls.Add(this.cbDiscover);
             this.flowLayoutPanel1.Controls.Add(this.cbAutoRequestToken);
             this.flowLayoutPanel1.Controls.Add(this.cbAutoConnect);
@@ -369,18 +367,6 @@ namespace NanoleafGUI_Plugin
             this.tableLayoutPanel1.SetRowSpan(this.flowLayoutPanel1, 2);
             this.flowLayoutPanel1.Size = new System.Drawing.Size(204, 828);
             this.flowLayoutPanel1.TabIndex = 1;
-            // 
-            // cbShowInInputAssignment
-            // 
-            this.cbShowInInputAssignment.AutoSize = true;
-            this.cbShowInInputAssignment.Font = new System.Drawing.Font("Microsoft Sans Serif", 13F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Pixel, ((byte)(0)));
-            this.cbShowInInputAssignment.Location = new System.Drawing.Point(3, 3);
-            this.cbShowInInputAssignment.Name = "cbShowInInputAssignment";
-            this.cbShowInInputAssignment.Size = new System.Drawing.Size(181, 21);
-            this.cbShowInInputAssignment.TabIndex = 0;
-            this.cbShowInInputAssignment.Text = "Show in InputAssignment";
-            this.cbShowInInputAssignment.UseVisualStyleBackColor = true;
-            this.cbShowInInputAssignment.CheckedChanged += new System.EventHandler(this.cbShowInInputAssignment_CheckedChanged);
             // 
             // cbDiscover
             // 
@@ -564,7 +550,6 @@ namespace NanoleafGUI_Plugin
         private LumosTabControl tabControl1;
         private LumosTabPage tabPage1;
         private LumosTabPage tabPage2;
-        private LumosCheckBox cbShowInInputAssignment;
         private System.Windows.Forms.TableLayoutPanel tableLayoutPanel3;
         private System.Windows.Forms.Panel panel1;
         private System.Windows.Forms.FlowLayoutPanel flowLayoutPanel1;

@@ -4,10 +4,9 @@ using LumosProtobuf.Resource;
 using Microsoft.Extensions.Logging;
 using Nanoleaf_Plugin.Plugin.Logging;
 using Nanoleaf_Plugin.Plugin.MainSwitch;
-using Nanoleaf_Plugin.Plugin.Sinks;
+using Nanoleaf_Plugin.Plugin.NodeTypes;
 using NanoleafAPI;
 using org.dmxc.lumos.Kernel.HAL.Handler;
-using org.dmxc.lumos.Kernel.Input.v2;
 using org.dmxc.lumos.Kernel.MainSwitch;
 using org.dmxc.lumos.Kernel.Plugin;
 using org.dmxc.lumos.Kernel.Project;
@@ -35,7 +34,6 @@ namespace Nanoleaf_Plugin
 
         private const string SETTINGS_CATEGORY_ID = "Settings:Nanoleaf";
 
-        internal const string NANOLEAF_SHOW_IN_INPUTASSIGNMENT = "NANOLEAF.SHOW_IN_INPUTASSIGNMENT";
         internal const string NANOLEAF_DISCOVER = "NANOLEAF.DISCOVER";
         internal const string NANOLEAF_AUTOREQUEST_TOKEN = "NANOLEAF.AUTOREQUEST_TOKEN";
         internal const string NANOLEAF_AUTOCONNECT = "NANOLEAF.AUTOCONNECT";
@@ -52,9 +50,12 @@ namespace Nanoleaf_Plugin
         private bool isDisposed = false;
         private bool isStarted = false;
 
+        private readonly object _nodeTypesSync = new object();
+        private readonly List<NanoleafNodeType> _nodeTypes = new List<NanoleafNodeType>();
+
         public static event EventHandler ControllerAdded;
 
-        internal static bool ShowInInputAssignment = true, Discover = true, AutoConnect = true, AutoRequestToken = true;
+        internal static bool Discover = true, AutoConnect = true, AutoRequestToken = true;
 
         private static int refreshRate = 44;
         internal static int RefreshRate
@@ -139,6 +140,7 @@ namespace Nanoleaf_Plugin
                 controller.AuthTokenReceived += Controller_AuthTokenReceived;
                 controller.UpdatedInfos += Controller_UpdatedInfos;
                 controller.PanelLayoutChanged += Controller_PanelLayoutChanged;
+                controller.ReachableChanged += Controller_ReachableChanged;
                 clients.Add(controller);
                 ControllerAdded?.Invoke(this, EventArgs.Empty);
                 if (NanoleafMainSwitch.getInstance().Enabled)
@@ -155,9 +157,7 @@ namespace Nanoleaf_Plugin
 
                 await Task.Delay(100);
                 Log.Info($"Controller Added: {controller.ToString()}");
-
-                if (ShowInInputAssignment)
-                    _ = bindInputAssignment();
+                UpdateElements();
             }
             catch (Exception e)
             {
@@ -174,16 +174,16 @@ namespace Nanoleaf_Plugin
 
                 var controllerVita = controller.ToString();
 
-                _ = debindControllerInputAssignment(controller);
-
                 controller.AuthTokenReceived -= Controller_AuthTokenReceived;
                 controller.UpdatedInfos -= Controller_UpdatedInfos;
                 controller.PanelLayoutChanged -= Controller_PanelLayoutChanged;
+                controller.ReachableChanged -= Controller_ReachableChanged;
 
                 await Communication.DeleteUser(controller.IP, controller.Port, controller.Auth_token);
 
                 controller.Dispose();
                 clients.Remove(controller);
+                UpdateElements();
 
                 saveClients();
                 sm.SetKernelSetting(ESettingsType.APPLICATION, NANOLEAF_REMOVE_CONTROLLER, "");
@@ -207,134 +207,41 @@ namespace Nanoleaf_Plugin
         private void Controller_PanelLayoutChanged(object sender, EventArgs e)
         {
             saveClients();
-            _ = bindInputAssignment();
+            UpdateElements();
         }
 
         private void Controller_UpdatedInfos(object sender, EventArgs e)
         {
             saveClients();
-            _ = bindInputAssignment();
+            UpdateElements();
         }
 
         private void Controller_AuthTokenReceived(object sender, EventArgs e)
         {
             saveClients();
+            UpdateElements();
         }
 
-        private bool bindInputAssignmentRunning = false;
-        private async Task bindInputAssignment()
+        private void Controller_ReachableChanged(object sender, EventArgs e)
         {
-            if (bindInputAssignmentRunning)
-                return;
-            bindInputAssignmentRunning = true;
-            Controller[] list = null;
-            list = clients.ToArray();
-            if (list.Empty())
-                return;
-            foreach (var controller in list)
-                try
-                {
-                    while (controller.SerialNumber == null)
-                        await Task.Delay(1000);
-
-                    var im = InputManager.getInstance();
-                    if (!im.Sinks.Any(s => s.ID.Contains(controller.SerialNumber)))
-                    {
-                        try
-                        {
-                            im.RegisterSource(new CurrentPowerstateSource(controller.SerialNumber));
-                            im.RegisterSource(new CurrentBrightnessSource(controller.SerialNumber));
-                            im.RegisterSource(new CurrentCTSource(controller.SerialNumber));
-                            im.RegisterSource(new CurrentHueSource(controller.SerialNumber));
-                            im.RegisterSource(new CurrentSaturationSource(controller.SerialNumber));
-                            im.RegisterSource(new CurrentEffectSource(controller.SerialNumber));
-                            im.RegisterSource(new CurrentOrientationSource(controller.SerialNumber));
-                            im.RegisterSource(new CurrentNumberOfPanelsSource(controller.SerialNumber));
-                            im.RegisterSource(new CurrentTouchedPanelsSource(controller.SerialNumber));
-
-                            im.RegisterSource(CanvasGestureSource.CreateSingleTap(controller.SerialNumber));
-                            im.RegisterSource(CanvasGestureSource.CreateDoubleTap(controller.SerialNumber));
-                            im.RegisterSource(CanvasGestureSource.CreateSwipeDown(controller.SerialNumber));
-                            im.RegisterSource(CanvasGestureSource.CreateSwipeUp(controller.SerialNumber));
-                            im.RegisterSource(CanvasGestureSource.CreateSwipeRight(controller.SerialNumber));
-                            im.RegisterSource(CanvasGestureSource.CreateSwipeLeft(controller.SerialNumber));
-
-                            im.RegisterSink(new BrightnessSink(controller.SerialNumber));
-                        }
-                        catch (Exception ex)
-                        {
-                            Log.Error(string.Empty, ex);
-                        }
-                    }
-
-                    foreach (Panel panel in controller.Panels)
-                    {
-                        var panelSources = im.Sinks.OfType<CanvasSink>().Where(s => s.ID.Contains(panel.ID.ToString())).ToList();
-                        if (!panelSources.Empty())
-                            continue;
-                        try
-                        {
-                            im.RegisterSource(CanvasPositionSource.CreateX(controller.SerialNumber, panel.ID));
-                            im.RegisterSource(CanvasPositionSource.CreateY(controller.SerialNumber, panel.ID));
-                            im.RegisterSource(CanvasPositionSource.CreateOrientation(controller.SerialNumber, panel.ID));
-                            im.RegisterSource(CanvasTouchSource.CreateHover(controller.SerialNumber, panel.ID));
-                            im.RegisterSource(CanvasTouchSource.CreateDown(controller.SerialNumber, panel.ID));
-                            im.RegisterSource(CanvasTouchSource.CreateHold(controller.SerialNumber, panel.ID));
-                            im.RegisterSource(CanvasTouchSource.CreateUp(controller.SerialNumber, panel.ID));
-                            im.RegisterSource(CanvasTouchSource.CreateSwipe(controller.SerialNumber, panel.ID));
-
-                            var sink = new CanvasSink(controller.SerialNumber, panel);
-                            if (!im.Sinks.OfType<CanvasSink>().Any(s => s.ID.Equals(sink.ID)))
-                                im.RegisterSink(sink);
-
-                            im.RegisterSink(new CanvasSink(controller.SerialNumber, panel, true));
-                        }
-                        catch (Exception ex)
-                        {
-                            Log.Error(string.Empty, ex);
-                        }
-                    }
-                }
-                catch (Exception e)
-                {
-                    Log.Error(string.Empty, e);
-                }
-
-            bindInputAssignmentRunning = false;
+            UpdateElements();
         }
 
-        private async Task debindInputAssignment()
+        private void UpdateElements()
         {
-            try
+            lock (_nodeTypesSync)
             {
-                var im = InputManager.getInstance();
-                var sinks = im.Sinks.Where(s => s.Category.Name.Equals("Nanoleaf"));
-                var sources = im.Sources.Where(s => s.Category.Name.Equals("Nanoleaf"));
-                im.UnregisterSinks(sinks);
-                im.UnregisterSources(sources);
-                Log.Info("Unregisterd {0} Sinks and {1} Sources", sinks.Count(), sources.Count());
-            }
-            catch (Exception e)
-            {
-                Log.Error(string.Empty, e);
+                var availableControllers = clients.ToArray().Where(IsAvailable).ToList();
+                _nodeTypes.ForEach(nodeType => nodeType.SetControllers(availableControllers));
             }
         }
 
-        private async Task debindControllerInputAssignment(Controller controller)
+        /// <summary>
+        /// The controller can be used: it has given a token, which it accepts, and has sent its serial number
+        /// </summary>
+        private static bool IsAvailable(Controller controller)
         {
-            try
-            {
-                var im = InputManager.getInstance();
-                var sinks = im.Sinks.Where(s => s.ID.Equals("Nanoleaf-" + controller.SerialNumber));
-                var sources = im.Sources.Where(s => s.ID.Equals("Nanoleaf-" + controller.SerialNumber));
-                im.UnregisterSinks(sinks);
-                im.UnregisterSources(sources);
-                Log.Info("Unregisterd {0} Sinks and {1} Sources of Controller {2}", sinks.Count(), sources.Count(), controller.SerialNumber);
-            }
-            catch (Exception e)
-            {
-                Log.Error(string.Empty, e);
-            }
+            return controller.IsInitialized && controller.Reachable && Tools.IsTokenValid(controller.Auth_token) && !string.IsNullOrEmpty(controller.SerialNumber);
         }
 
         protected override void initializePlugin()
@@ -384,8 +291,13 @@ namespace Nanoleaf_Plugin
                 //Needed to prevent exception when stopping the Nanoleaf plugin
             }
             clients.Clear();
+            lock (_nodeTypesSync)
+            {
+                _nodeTypes.ForEach(nodeType => nodeType.Dispose());
+                _nodeTypes.Clear();
+            }
+
             Log.Info("Shutdown");
-            _ = debindInputAssignment();
             isStarted = false;
         }
 
@@ -396,9 +308,13 @@ namespace Nanoleaf_Plugin
             {
                 registerSettings();
                 sm.SettingChanged += SettingChanged;
+                lock (_nodeTypesSync)
+                {
+                    _nodeTypes.Add(new ControllerNodeType(this));
+                    _nodeTypes.Add(new GestureNodeType(this));
+                    _nodeTypes.Add(new PanelNodeType(this));
+                }
 
-
-                ShowInInputAssignment = sm.GetKernelSetting<bool>(ESettingsType.APPLICATION, NANOLEAF_SHOW_IN_INPUTASSIGNMENT);
                 Discover = sm.GetKernelSetting<bool>(ESettingsType.APPLICATION, NANOLEAF_DISCOVER);
                 AutoRequestToken = sm.GetKernelSetting<bool>(ESettingsType.APPLICATION, NANOLEAF_AUTOREQUEST_TOKEN);
                 AutoConnect = sm.GetKernelSetting<bool>(ESettingsType.APPLICATION, NANOLEAF_AUTOCONNECT);
@@ -446,14 +362,6 @@ namespace Nanoleaf_Plugin
             Controller controller;
             switch (args.SettingsPath)
             {
-                case NANOLEAF_SHOW_IN_INPUTASSIGNMENT:
-                    ShowInInputAssignment = (bool)args.NewValue;
-                    if (ShowInInputAssignment)
-                        _ = bindInputAssignment();
-                    else
-                        _ = debindInputAssignment();
-                    break;
-
                 case NANOLEAF_DISCOVER:
                     Discover = (bool)args.NewValue;
                     try
@@ -525,19 +433,18 @@ namespace Nanoleaf_Plugin
             {
                 c.AuthTokenReceived -= Controller_AuthTokenReceived;
                 c.UpdatedInfos -= Controller_UpdatedInfos;
-                c.PanelLayoutChanged += Controller_PanelLayoutChanged;
+                c.PanelLayoutChanged -= Controller_PanelLayoutChanged;
+                c.ReachableChanged -= Controller_ReachableChanged;
                 c.SelfDestruction();
             });
-            _ = debindInputAssignment();
             base.DisposePlugin(disposing);
             isDisposed = true;
         }
 
         private void registerSettings()
         {
-            if (!sm.RegisteredKernelSettings.Any(s => s.Path.Equals(NANOLEAF_SHOW_IN_INPUTASSIGNMENT)))
+            if (!sm.RegisteredKernelSettings.Any(s => s.Path.Equals(NANOLEAF_DISCOVER)))
             {
-                sm.RegisterKernelSetting(new SettingsMetadata(ESettingsRegisterType.APPLICATION, SETTINGS_CATEGORY_ID, T._("Show in InputAssignment"), NANOLEAF_SHOW_IN_INPUTASSIGNMENT, String.Empty), ShowInInputAssignment);
                 sm.RegisterKernelSetting(new SettingsMetadata(ESettingsRegisterType.APPLICATION, SETTINGS_CATEGORY_ID, T._("Discover"), NANOLEAF_DISCOVER, String.Empty), Discover);
                 sm.RegisterKernelSetting(new SettingsMetadata(ESettingsRegisterType.APPLICATION, SETTINGS_CATEGORY_ID, T._("Autorequest Token"), NANOLEAF_AUTOREQUEST_TOKEN, String.Empty), AutoRequestToken);
                 sm.RegisterKernelSetting(new SettingsMetadata(ESettingsRegisterType.APPLICATION, SETTINGS_CATEGORY_ID, T._("Autoconnect"), NANOLEAF_AUTOCONNECT, String.Empty), AutoConnect);

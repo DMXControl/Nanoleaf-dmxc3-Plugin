@@ -21,7 +21,6 @@ namespace NanoleafGUI_Plugin
         internal static readonly ILumosLog Log = LumosLogger.getInstance(nameof(NanoleafGUI_Plugin));
         private const string SETTINGS_CATEGORY_ID = "Settings:Nanoleaf";
 
-        internal const string NANOLEAF_SHOW_IN_INPUTASSIGNMENT = "NANOLEAF.SHOW_IN_INPUTASSIGNMENT";
         internal const string NANOLEAF_DISCOVER = "NANOLEAF.DISCOVER";
         internal const string NANOLEAF_AUTOREQUEST_TOKEN = "NANOLEAF.AUTOREQUEST_TOKEN";
         internal const string NANOLEAF_AUTOCONNECT = "NANOLEAF.AUTOCONNECT";
