@@ -83,6 +83,20 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
                 controller.Brightness = (float)Math.Clamp(brightness, 0.0, 100.0);
         }
 
+        protected override IEnumerable<LegacyMapping> CreateLegacyMappings(Controller controller)
+        {
+            var elementID = GetControllerElementID(controller);
+            yield return new LegacyMapping(CreateLegacyID(controller, "CurrentPowerstate"), false, elementID, POWER_PORT_ID);
+            yield return new LegacyMapping(CreateLegacyID(controller, "CurrentBrightness"), false, elementID, BRIGHTNESS_PORT_ID);
+            yield return new LegacyMapping(CreateLegacyID(controller, "CurrentCT"), false, elementID, COLOR_TEMPERATURE_PORT_ID);
+            yield return new LegacyMapping(CreateLegacyID(controller, "CurrentHue"), false, elementID, HUE_PORT_ID);
+            yield return new LegacyMapping(CreateLegacyID(controller, "CurrentSaturation"), false, elementID, SATURATION_PORT_ID);
+            yield return new LegacyMapping(CreateLegacyID(controller, "CurrentEffect"), false, elementID, EFFECT_PORT_ID);
+            yield return new LegacyMapping(CreateLegacyID(controller, "CurrentOrientation"), false, elementID, ORIENTATION_PORT_ID);
+            yield return new LegacyMapping(CreateLegacyID(controller, "CurrentNumberOfPanels"), false, elementID, NUMBER_OF_PANELS_PORT_ID);
+            yield return new LegacyMapping(CreateLegacyID(controller, "SetBrightness"), true, elementID, SET_BRIGHTNESS_PORT_ID);
+        }
+
         /// <returns>The port of a numeric attribute, null for the others</returns>
         private static string GetPortID(StateEvent.EAttribute attribute)
         {

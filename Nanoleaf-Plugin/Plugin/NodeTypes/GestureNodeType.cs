@@ -44,6 +44,14 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
             SetOutputValue(GetControllerElementID(controller), TOUCHED_PANELS_PORT_ID, (double)touchEvent.TouchedPanelsNumber);
         }
 
+        protected override IEnumerable<LegacyMapping> CreateLegacyMappings(Controller controller)
+        {
+            var elementID = GetControllerElementID(controller);
+            var gesturePortIDs = new[] { SINGLE_TAP_PORT_ID, DOUBLE_TAP_PORT_ID, SWIPE_UP_PORT_ID, SWIPE_DOWN_PORT_ID, SWIPE_LEFT_PORT_ID, SWIPE_RIGHT_PORT_ID };
+            return gesturePortIDs.Select(portID => new LegacyMapping(CreateLegacyID(controller, $"Gesture:{portID}"), false, elementID, portID))
+                .Append(new LegacyMapping(CreateLegacyID(controller, "CurrentTouchedPanels"), false, elementID, TOUCHED_PANELS_PORT_ID));
+        }
+
         private static PluginNodeTypeBuilder CreateBuilder(IPlugin plugin)
         {
             return PluginNodeTypeBuilder.Create(plugin, TYPE_ID, "Nanoleaf Gestures")

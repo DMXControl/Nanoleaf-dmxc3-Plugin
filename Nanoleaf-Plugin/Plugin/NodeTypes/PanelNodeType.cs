@@ -72,6 +72,33 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
                 controller.SetPanelColor(GetPartID(elementID), color);
         }
 
+        protected override IEnumerable<LegacyMapping> CreateLegacyMappings(Controller controller)
+        {
+            var positionPortIDs = new[] { X_PORT_ID, Y_PORT_ID, ORIENTATION_PORT_ID };
+            var touchPortIDs = new[] { HOVER_PORT_ID, DOWN_PORT_ID, HOLD_PORT_ID, UP_PORT_ID, SWIPE_PORT_ID };
+            foreach (var panel in controller.Panels)
+            {
+                var elementID = CreateElementID(controller, panel.ID);
+                foreach (var portID in positionPortIDs)
+                    yield return new LegacyMapping(CreateLegacyID(controller, $"Canvas:{panel.ID}-Position:{portID}"), false, elementID, portID);
+                foreach (var portID in touchPortIDs)
+                    yield return new LegacyMapping(CreateLegacyID(controller, $"Canvas:{panel.ID}-Touch:{portID}"), false, elementID, portID);
+
+                yield return new LegacyMapping(CreateLegacyID(controller, $"PanelID:{panel.ID}"), true, elementID, COLOR_PORT_ID);
+                yield return new LegacyMapping(CreateLegacyID(controller, GetCoordinatesID(panel)), true, elementID, COLOR_PORT_ID);
+            }
+        }
+
+        /// <summary>
+        /// The panel in the unit of its side length, formatted with the current culture like in older projects
+        /// </summary>
+        private static string GetCoordinatesID(Panel panel)
+        {
+            double x = panel.X / panel.SideLength;
+            double y = panel.Y / panel.SideLength;
+            return string.Format("Coordinates:{0}:{1}", x, y);
+        }
+
         private void SetPosition(string elementID, float x, float y, float orientation)
         {
             SetOutputValue(elementID, X_PORT_ID, (double)x);

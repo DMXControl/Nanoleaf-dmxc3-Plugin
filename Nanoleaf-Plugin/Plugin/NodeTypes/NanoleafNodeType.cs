@@ -15,13 +15,21 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
     /// The elements of a controller, which cannot be used, are not offered, so its nodes show that the values are missing.
     /// While the main switch is off, the outputs keep their values and the inputs are only kept. When it is switched on, the outputs get the current values
     /// and the controllers the kept input values. The input values are written one after another, each with the latest values of all ports.
+    /// The legacy mappings contain the serial number and the panels, so they are added for each available controller and its old nodes are converted then.
     /// </summary>
     public abstract class NanoleafNodeType : IDisposable
     {
         public const string CATEGORY = "Nanoleaf";
         private const char ELEMENT_ID_SEPARATOR = ':';
 
+        /// <summary>
+        /// Converts the input source (IsSink false) or sink with the old ID into the port of the element
+        /// </summary>
+        protected readonly record struct LegacyMapping(string OldID, bool IsSink, string ElementID, string PortID);
+
+        private readonly PluginNodeTypeBuilder _builder;
         private readonly IPluginNodeType _type;
+        private readonly HashSet<(string OldID, bool IsSink)> _mappedLegacyIDs = new HashSet<(string, bool)>();
         private readonly object _controllersSync = new object();
         private readonly object _applySync = new object();
         private readonly ConcurrentDictionary<(string ElementID, string PortID), object> _inputValues = new ConcurrentDictionary<(string, string), object>();
@@ -30,7 +38,8 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
 
         protected NanoleafNodeType(PluginNodeTypeBuilder builder)
         {
-            _type = InputManager.getInstance().RegisterPluginNodeType(builder.WithCategory(CATEGORY));
+            _builder = builder.WithCategory(CATEGORY);
+            _type = InputManager.getInstance().RegisterPluginNodeType(_builder);
             _type.InputChanged += Type_InputChanged;
             NanoleafMainSwitch.getInstance().EnabledChanged += MainSwitch_EnabledChanged;
             Communication.StaticOnStateEvent += Communication_StaticOnStateEvent;
@@ -60,6 +69,7 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
                 var addedControllers = controllers.Except(_controllers).ToList();
                 _controllers = controllers.ToList();
                 _type.SetElements(controllers.SelectMany(CreateElements).ToList());
+                AddLegacyMappings(controllers);
                 if (IsMainSwitchOn)
                     addedControllers.ForEach(SynchronizeController);
             }
@@ -88,6 +98,16 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
         protected static string GetControllerName(Controller controller) => $"{controller.Name} ({controller.SerialNumber})";
 
         protected abstract IEnumerable<PluginNodeElement> CreateElements(Controller controller);
+
+        /// <summary>
+        /// The mappings of the input sources and sinks of older projects, which belong to the controller and its current panels
+        /// </summary>
+        protected abstract IEnumerable<LegacyMapping> CreateLegacyMappings(Controller controller);
+
+        /// <summary>
+        /// The ID of an input source or sink of older projects
+        /// </summary>
+        protected static string CreateLegacyID(Controller controller, string partID) => $"Nanoleaf-{controller.SerialNumber}-{partID}";
 
         /// <summary>
         /// Sets the outputs to the current values of the controller, e.g. when it is available again
@@ -135,6 +155,16 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
         }
 
         protected bool TryGetInput(string elementID, string portID, out object value) => _inputValues.TryGetValue((elementID, portID), out value);
+
+        private void AddLegacyMappings(IEnumerable<Controller> controllers)
+        {
+            var newMappings = controllers.SelectMany(CreateLegacyMappings).Where(mapping => _mappedLegacyIDs.Add((mapping.OldID, mapping.IsSink))).ToList();
+            if (newMappings.Count == 0)
+                return;
+
+            newMappings.ForEach(mapping => _builder.AddLegacyMapping(mapping.OldID, mapping.IsSink, mapping.ElementID, mapping.PortID));
+            _type.UpdateDescription(_builder);
+        }
 
         private static string GetSerialNumber(string elementID) => elementID.Split(ELEMENT_ID_SEPARATOR)[0];
 
