@@ -1,7 +1,10 @@
 ﻿using LumosLIB.Kernel.Plugin;
+using LumosLIB.Tools;
 using LumosProtobuf.Input;
 using NanoleafAPI;
 using org.dmxc.lumos.Kernel.Input.v2.PluginNodes;
+using org.dmxc.lumos.Kernel.PropertyType;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -17,11 +20,12 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
         public const string X_PORT_ID = "X";
         public const string Y_PORT_ID = "Y";
         public const string ORIENTATION_PORT_ID = "Orientation";
-        public const string HOVER_PORT_ID = "Hover";
-        public const string HOLD_PORT_ID = "Hold";
-        public const string DOWN_PORT_ID = "Down";
-        public const string UP_PORT_ID = "Up";
-        public const string SWIPE_PORT_ID = "Swipe";
+        // The ports of the touches have the names of the touches
+        public const string HOVER_PORT_ID = nameof(ETouch.Hover);
+        public const string HOLD_PORT_ID = nameof(ETouch.Hold);
+        public const string DOWN_PORT_ID = nameof(ETouch.Down);
+        public const string UP_PORT_ID = nameof(ETouch.Up);
+        public const string SWIPE_PORT_ID = nameof(ETouch.Swipe);
         public const string COLOR_PORT_ID = "Color";
 
         public PanelNodeType(IPlugin plugin) : base(CreateBuilder(plugin))
@@ -34,6 +38,66 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
             return controller.Panels.OrderBy(panel => panel.ID)
                 .Select(panel => new PluginNodeElement(CreateElementID(controller, panel.ID), $"{controllerName} Panel {panel.ID}"));
         }
+
+        protected override void SetCurrentValues(Controller controller)
+        {
+            foreach (var panel in controller.Panels)
+                SetPosition(CreateElementID(controller, panel.ID), panel.X, panel.Y, panel.Orientation);
+        }
+
+        protected override void OnLayoutEvent(Controller controller, LayoutEvents layoutEvents)
+        {
+            foreach (var layout in layoutEvents.Events.Where(layoutEvent => layoutEvent.Layout.HasValue).Select(layoutEvent => layoutEvent.Layout.Value))
+            {
+                foreach (var position in layout.PanelPositions)
+                    SetPosition(CreateElementID(controller, position.PanelId), position.X, position.Y, position.Orientation);
+            }
+        }
+
+        protected override void OnTouchEvent(Controller controller, TouchEvent touchEvent)
+        {
+            foreach (var touch in touchEvent.TouchPanelEvents)
+            {
+                var elementID = CreateElementID(controller, touch.PanelId);
+                SetOutputValue(elementID, HOVER_PORT_ID, touch.Type == ETouch.Hover);
+                SetOutputValue(elementID, HOLD_PORT_ID, touch.Type == ETouch.Hold);
+                if (touch.Type is ETouch.Down or ETouch.Up or ETouch.Swipe)
+                    SetNextBeat(elementID, touch.Type.ToString());
+            }
+        }
+
+        protected override void ApplyInput(Controller controller, string elementID, string portID)
+        {
+            if ((portID == COLOR_PORT_ID) && TryGetInput(elementID, portID, out var value) && TryConvertToRGBW(value, out var color))
+                controller.SetPanelColor(GetPartID(elementID), color);
+        }
+
+        private void SetPosition(string elementID, float x, float y, float orientation)
+        {
+            SetOutputValue(elementID, X_PORT_ID, (double)x);
+            SetOutputValue(elementID, Y_PORT_ID, (double)y);
+            SetOutputValue(elementID, ORIENTATION_PORT_ID, (double)orientation);
+        }
+
+        private static bool TryConvertToRGBW(object value, out RGBW color)
+        {
+            if (value is RGBW rgbw)
+            {
+                color = rgbw;
+                return true;
+            }
+
+            if (ColorTools.TryConvertToLumosColor(value, out LumosColor lumosColor))
+            {
+                color = new RGBW(ToByte(lumosColor.Red), ToByte(lumosColor.Green), ToByte(lumosColor.Blue));
+                return true;
+            }
+
+            color = default;
+            return false;
+        }
+
+        private static byte ToByte(double colorPart) => (byte)Math.Round(Math.Clamp(colorPart, 0.0, 1.0) * byte.MaxValue);
 
         private static PluginNodeTypeBuilder CreateBuilder(IPlugin plugin)
         {

@@ -1,8 +1,10 @@
 ﻿using LumosLIB.Kernel.Plugin;
 using LumosProtobuf.Input;
 using NanoleafAPI;
+using NanoleafAPI.API;
 using org.dmxc.lumos.Kernel.Input.v2.PluginNodes;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Nanoleaf_Plugin.Plugin.NodeTypes
 {
@@ -12,12 +14,13 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
     public sealed class GestureNodeType : NanoleafNodeType
     {
         public const string TYPE_ID = "Gestures";
-        public const string SINGLE_TAP_PORT_ID = "SingleTap";
-        public const string DOUBLE_TAP_PORT_ID = "DoubleTap";
-        public const string SWIPE_UP_PORT_ID = "SwipeUp";
-        public const string SWIPE_DOWN_PORT_ID = "SwipeDown";
-        public const string SWIPE_LEFT_PORT_ID = "SwipeLeft";
-        public const string SWIPE_RIGHT_PORT_ID = "SwipeRight";
+        // The ports of the gestures have the names of the gestures
+        public const string SINGLE_TAP_PORT_ID = nameof(EGesture.SingleTap);
+        public const string DOUBLE_TAP_PORT_ID = nameof(EGesture.DoubleTap);
+        public const string SWIPE_UP_PORT_ID = nameof(EGesture.SwipeUp);
+        public const string SWIPE_DOWN_PORT_ID = nameof(EGesture.SwipeDown);
+        public const string SWIPE_LEFT_PORT_ID = nameof(EGesture.SwipeLeft);
+        public const string SWIPE_RIGHT_PORT_ID = nameof(EGesture.SwipeRight);
         public const string TOUCHED_PANELS_PORT_ID = "TouchedPanels";
 
         public GestureNodeType(IPlugin plugin) : base(CreateBuilder(plugin))
@@ -27,6 +30,18 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
         protected override IEnumerable<PluginNodeElement> CreateElements(Controller controller)
         {
             return new[] { CreateControllerElement(controller) };
+        }
+
+        protected override void OnGestureEvent(Controller controller, GestureEvents gestureEvents)
+        {
+            var elementID = GetControllerElementID(controller);
+            foreach (var gesture in gestureEvents.Events.Select(gestureEvent => gestureEvent.Gesture).Where(gesture => gesture != EGesture.UNKNOWN).Distinct())
+                SetNextBeat(elementID, gesture.ToString());
+        }
+
+        protected override void OnTouchEvent(Controller controller, TouchEvent touchEvent)
+        {
+            SetOutputValue(GetControllerElementID(controller), TOUCHED_PANELS_PORT_ID, (double)touchEvent.TouchedPanelsNumber);
         }
 
         private static PluginNodeTypeBuilder CreateBuilder(IPlugin plugin)
