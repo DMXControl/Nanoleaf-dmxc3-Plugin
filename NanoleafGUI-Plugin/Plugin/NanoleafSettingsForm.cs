@@ -233,6 +233,9 @@ namespace NanoleafGUI_Plugin
             try
             {
                 var panels = controller["Panels"];
+                if ((panels is null) || !panels.HasValues)
+                    return null;
+
                 int maxX = panels.Select(p => (int)p["X"]).Max();
                 int maxY = panels.Select(p => (int)p["Y"]).Max();
                 int minX = panels.Select(p => (int)p["X"]).Min();
