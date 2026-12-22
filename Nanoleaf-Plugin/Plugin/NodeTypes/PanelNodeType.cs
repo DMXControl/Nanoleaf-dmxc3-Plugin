@@ -7,11 +7,12 @@ using org.dmxc.lumos.Kernel.PropertyType;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using T = LumosLIB.Tools.I18n.DummyT;
 
 namespace Nanoleaf_Plugin.Plugin.NodeTypes
 {
     /// <summary>
-    /// The node type "Nanoleaf Panel" with the position, the touches and the color of a panel.
+    /// The node type "Nanoleaf Panel" with the position, the touches and the color of a panel. The user selects the controller and then one of its panels.
     /// Hover and Hold are on while they last, the other touches are beats.
     /// </summary>
     public sealed class PanelNodeType : NanoleafNodeType
@@ -34,9 +35,9 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
 
         protected override IEnumerable<PluginNodeElement> CreateElements(Controller controller)
         {
-            var controllerName = GetControllerName(controller);
+            var containerID = GetContainerID(controller);
             return controller.Panels.OrderBy(panel => panel.ID)
-                .Select(panel => new PluginNodeElement(CreateElementID(controller, panel.ID), $"Panel {panel.ID} - {controllerName}"));
+                .Select(panel => new PluginNodeElement(CreateElementID(controller, panel.ID), $"Panel {panel.ID}", containerID: containerID));
         }
 
         protected override void SetCurrentValues(Controller controller)
@@ -130,6 +131,7 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
         {
             return PluginNodeTypeBuilder.Create(plugin, TYPE_ID, "Nanoleaf Panel")
                 .WithDescription("A panel of a Nanoleaf controller")
+                .WithContainer(T._("Controller"))
                 .AddOutput(X_PORT_ID, "X", EWellKnownInputType.Numeric, 0.0, 50000.0)
                 .AddOutput(Y_PORT_ID, "Y", EWellKnownInputType.Numeric, 0.0, 50000.0)
                 .AddOutput(ORIENTATION_PORT_ID, "Orientation", EWellKnownInputType.Numeric, 0.0, 360.0)

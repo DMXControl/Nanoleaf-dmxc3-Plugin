@@ -11,7 +11,7 @@ using System.Linq;
 namespace Nanoleaf_Plugin.Plugin.NodeTypes
 {
     /// <summary>
-    /// A node type of the plugin, whose elements are the available controllers or their panels.
+    /// A node type of the plugin, whose elements are the available controllers or their panels. For panels the user selects the controller (container) first.
     /// The elements of a controller, which cannot be used, are not offered, so its nodes show that the values are missing.
     /// While the main switch is off, the outputs keep their values and the inputs are only kept. When it is switched on, the outputs get the current values
     /// and the controllers the kept input values. The input values are written one after another, each with the latest values of all ports.
@@ -35,6 +35,7 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
         private readonly ConcurrentDictionary<(string ElementID, string PortID), object> _inputValues = new ConcurrentDictionary<(string, string), object>();
         private readonly ConcurrentDictionary<(string ElementID, string PortID), long> _beatCounts = new ConcurrentDictionary<(string, string), long>();
         private volatile IReadOnlyList<Controller> _controllers = Array.Empty<Controller>();
+        private HashSet<string> _offeredElementIDs = new HashSet<string>();
 
         protected NanoleafNodeType(PluginNodeTypeBuilder builder)
         {
@@ -61,18 +62,40 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
             _type.Dispose();
         }
 
+        /// <summary>
+        /// Offers the elements of the controllers. A controller, which is new or has new elements, is synchronized,
+        /// because it can be available before its panels are known.
+        /// </summary>
         /// <param name="controllers">The available controllers, all with a serial number</param>
         public void SetControllers(IReadOnlyCollection<Controller> controllers)
         {
             lock (_controllersSync)
             {
-                var addedControllers = controllers.Except(_controllers).ToList();
+                var elements = controllers.SelectMany(CreateElements).ToList();
+                var changedSerialNumbers = elements.Where(element => !_offeredElementIDs.Contains(element.ID))
+                    .Select(element => GetSerialNumber(element.ID))
+                    .ToHashSet();
+                var changedControllers = controllers.Where(controller => !_controllers.Contains(controller) || changedSerialNumbers.Contains(controller.SerialNumber))
+                    .ToList();
                 _controllers = controllers.ToList();
-                _type.SetElements(controllers.SelectMany(CreateElements).ToList());
+                _offeredElementIDs = elements.Select(element => element.ID).ToHashSet();
+                OfferElements(controllers, elements);
                 AddLegacyMappings(controllers);
                 if (IsMainSwitchOn)
-                    addedControllers.ForEach(SynchronizeController);
+                    changedControllers.ForEach(SynchronizeController);
             }
+        }
+
+        private void OfferElements(IReadOnlyCollection<Controller> controllers, IReadOnlyCollection<PluginNodeElement> elements)
+        {
+            // Before the elements, which are only offered in a known container. A controller without elements could be selected, but has nothing to offer.
+            if (_builder.HasContainer)
+            {
+                var usedContainerIDs = elements.Select(element => element.ContainerID).ToHashSet();
+                _type.SetContainers(controllers.Select(CreateContainer).Where(container => usedContainerIDs.Contains(container.ID)));
+            }
+
+            _type.SetElements(elements);
         }
 
         private static bool IsMainSwitchOn => NanoleafMainSwitch.getInstance().Enabled;
@@ -86,6 +109,13 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
         }
 
         protected static string GetControllerElementID(Controller controller) => controller.SerialNumber;
+
+        /// <summary>
+        /// The controller as container of its parts, e.g. its panels
+        /// </summary>
+        private static PluginNodeContainer CreateContainer(Controller controller) => new PluginNodeContainer(GetContainerID(controller), GetControllerName(controller));
+
+        protected static string GetContainerID(Controller controller) => controller.SerialNumber;
 
         /// <summary>
         /// The ID of the element of a part of a controller, e.g. a panel
