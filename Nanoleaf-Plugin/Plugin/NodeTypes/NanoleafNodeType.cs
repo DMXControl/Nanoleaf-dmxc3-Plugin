@@ -27,7 +27,7 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
         /// </summary>
         protected readonly record struct LegacyMapping(string OldID, bool IsSink, string ElementID, string PortID);
 
-        private readonly PluginNodeTypeBuilder _builder;
+        private readonly NodeTypeBuilder _builder;
         private readonly IPluginNodeType _type;
         private readonly HashSet<(string OldID, bool IsSink)> _mappedLegacyIDs = new HashSet<(string, bool)>();
         private readonly object _controllersSync = new object();
@@ -37,7 +37,7 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
         private volatile IReadOnlyList<Controller> _controllers = Array.Empty<Controller>();
         private HashSet<string> _offeredElementIDs = new HashSet<string>();
 
-        protected NanoleafNodeType(PluginNodeTypeBuilder builder)
+        protected NanoleafNodeType(NodeTypeBuilder builder)
         {
             _builder = builder.WithCategory(CATEGORY);
             _type = InputManager.getInstance().RegisterPluginNodeType(_builder);

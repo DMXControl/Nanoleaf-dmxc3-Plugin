@@ -52,9 +52,9 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
                 .Append(new LegacyMapping(CreateLegacyID(controller, "CurrentTouchedPanels"), false, elementID, TOUCHED_PANELS_PORT_ID));
         }
 
-        private static PluginNodeTypeBuilder CreateBuilder(IPlugin plugin)
+        private static NodeTypeBuilder CreateBuilder(IPlugin plugin)
         {
-            return PluginNodeTypeBuilder.Create(plugin, TYPE_ID, "Nanoleaf Gestures")
+            return NodeTypeBuilder.Create(plugin, TYPE_ID, "Nanoleaf Gestures")
                 .WithDescription("The gestures on the panels of a Nanoleaf controller")
                 .AddOutput(SINGLE_TAP_PORT_ID, "Single Tap", EWellKnownInputType.Beat)
                 .AddOutput(DOUBLE_TAP_PORT_ID, "Double Tap", EWellKnownInputType.Beat)

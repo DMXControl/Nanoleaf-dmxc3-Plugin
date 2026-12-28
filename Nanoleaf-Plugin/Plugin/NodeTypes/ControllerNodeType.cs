@@ -115,9 +115,9 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
             }
         }
 
-        private static PluginNodeTypeBuilder CreateBuilder(IPlugin plugin)
+        private static NodeTypeBuilder CreateBuilder(IPlugin plugin)
         {
-            return PluginNodeTypeBuilder.Create(plugin, TYPE_ID, "Nanoleaf Controller")
+            return NodeTypeBuilder.Create(plugin, TYPE_ID, "Nanoleaf Controller")
                 .WithDescription("The state of a Nanoleaf controller")
                 .AddOutput(POWER_PORT_ID, "Power", EWellKnownInputType.Bool)
                 .AddOutput(BRIGHTNESS_PORT_ID, "Brightness", EWellKnownInputType.Numeric, 0.0, 100.0)

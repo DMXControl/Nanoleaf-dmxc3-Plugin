@@ -127,9 +127,9 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
 
         private static byte ToByte(double colorPart) => (byte)Math.Round(Math.Clamp(colorPart, 0.0, 1.0) * byte.MaxValue);
 
-        private static PluginNodeTypeBuilder CreateBuilder(IPlugin plugin)
+        private static NodeTypeBuilder CreateBuilder(IPlugin plugin)
         {
-            return PluginNodeTypeBuilder.Create(plugin, TYPE_ID, "Nanoleaf Panel")
+            return NodeTypeBuilder.Create(plugin, TYPE_ID, "Nanoleaf Panel")
                 .WithDescription("A panel of a Nanoleaf controller")
                 .WithContainer(T._("Controller"))
                 .AddOutput(X_PORT_ID, "X", EWellKnownInputType.Numeric, 0.0, 50000.0)
