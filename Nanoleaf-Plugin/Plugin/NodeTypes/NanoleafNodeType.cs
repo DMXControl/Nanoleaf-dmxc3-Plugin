@@ -2,6 +2,7 @@
 using Nanoleaf_Plugin.Plugin.MainSwitch;
 using NanoleafAPI;
 using org.dmxc.lumos.Kernel.Input.v2;
+using org.dmxc.lumos.Kernel.Input.v2.Nodes;
 using org.dmxc.lumos.Kernel.Input.v2.PluginNodes;
 using System;
 using System.Collections.Concurrent;
@@ -86,7 +87,7 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
             }
         }
 
-        private void OfferElements(IReadOnlyCollection<Controller> controllers, IReadOnlyCollection<PluginNodeElement> elements)
+        private void OfferElements(IReadOnlyCollection<Controller> controllers, IReadOnlyCollection<NodeElement> elements)
         {
             // Before the elements, which are only offered in a known container. A controller without elements could be selected, but has nothing to offer.
             if (_builder.HasContainer)
@@ -103,9 +104,9 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
         /// <summary>
         /// The element of a whole controller. Its ID is the serial number, which does not change.
         /// </summary>
-        protected static PluginNodeElement CreateControllerElement(Controller controller)
+        protected static NodeElement CreateControllerElement(Controller controller)
         {
-            return new PluginNodeElement(GetControllerElementID(controller), GetControllerName(controller));
+            return new NodeElement(GetControllerElementID(controller), GetControllerName(controller));
         }
 
         protected static string GetControllerElementID(Controller controller) => controller.SerialNumber;
@@ -113,7 +114,7 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
         /// <summary>
         /// The controller as container of its parts, e.g. its panels
         /// </summary>
-        private static PluginNodeContainer CreateContainer(Controller controller) => new PluginNodeContainer(GetContainerID(controller), GetControllerName(controller));
+        private static NodeElementContainer CreateContainer(Controller controller) => new NodeElementContainer(GetContainerID(controller), GetControllerName(controller));
 
         protected static string GetContainerID(Controller controller) => controller.SerialNumber;
 
@@ -127,7 +128,7 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
 
         protected static string GetControllerName(Controller controller) => $"{controller.Name} ({controller.SerialNumber})";
 
-        protected abstract IEnumerable<PluginNodeElement> CreateElements(Controller controller);
+        protected abstract IEnumerable<NodeElement> CreateElements(Controller controller);
 
         /// <summary>
         /// The mappings of the input sources and sinks of older projects, which belong to the controller and its current panels

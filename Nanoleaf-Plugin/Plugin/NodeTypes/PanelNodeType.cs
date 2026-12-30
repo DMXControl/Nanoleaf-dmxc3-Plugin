@@ -2,7 +2,7 @@
 using LumosLIB.Tools;
 using LumosProtobuf.Input;
 using NanoleafAPI;
-using org.dmxc.lumos.Kernel.Input.v2.PluginNodes;
+using org.dmxc.lumos.Kernel.Input.v2.Nodes;
 using org.dmxc.lumos.Kernel.PropertyType;
 using System;
 using System.Collections.Generic;
@@ -33,11 +33,11 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
         {
         }
 
-        protected override IEnumerable<PluginNodeElement> CreateElements(Controller controller)
+        protected override IEnumerable<NodeElement> CreateElements(Controller controller)
         {
             var containerID = GetContainerID(controller);
             return controller.Panels.OrderBy(panel => panel.ID)
-                .Select(panel => new PluginNodeElement(CreateElementID(controller, panel.ID), $"Panel {panel.ID}", containerID: containerID));
+                .Select(panel => new NodeElement(CreateElementID(controller, panel.ID), $"Panel {panel.ID}", containerID: containerID));
         }
 
         protected override void SetCurrentValues(Controller controller)

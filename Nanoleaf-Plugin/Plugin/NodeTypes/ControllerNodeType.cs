@@ -2,7 +2,7 @@
 using LumosLIB.Tools;
 using LumosProtobuf.Input;
 using NanoleafAPI;
-using org.dmxc.lumos.Kernel.Input.v2.PluginNodes;
+using org.dmxc.lumos.Kernel.Input.v2.Nodes;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -29,7 +29,7 @@ namespace Nanoleaf_Plugin.Plugin.NodeTypes
         {
         }
 
-        protected override IEnumerable<PluginNodeElement> CreateElements(Controller controller)
+        protected override IEnumerable<NodeElement> CreateElements(Controller controller)
         {
             return new[] { CreateControllerElement(controller) };
         }
